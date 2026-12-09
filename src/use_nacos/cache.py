@@ -1,5 +1,6 @@
 """Cache implementations with TTL (Time To Live) support."""
 
+import inspect
 import json
 import os
 import threading
@@ -8,7 +9,11 @@ from typing import Any, Optional
 
 
 class BaseCache:
-    """Base cache interface."""
+    """Base cache interface.
+
+    Subclasses may keep the pre-0.1.7 ``set(self, key, value)`` signature;
+    ``ttl`` is optional so existing implementations keep working.
+    """
 
     def set(self, key: str, value: Any, ttl: Optional[float] = None) -> None:
         """Set a value with optional TTL in seconds."""
@@ -121,10 +126,23 @@ class FileCache(BaseCache):
                 json.dump({}, f)
 
     def _read_file(self) -> dict:
-        """Read and parse cache file."""
+        """Read and parse cache file.
+
+        Entries written by use-nacos 0.1.6 are stored as plain values
+        (``{key: value}``) instead of ``{key: {"value": ..., "expires": ...}}``.
+        Those legacy entries are normalized and never expire.
+        """
         with open(self.file_path, "r", encoding="utf-8") as f:
             data = json.load(f)
-            return {k: v for k, v in data.items() if not self._is_expired(v)}
+            entries = {k: self._normalize_entry(v) for k, v in data.items()}
+            return {k: v for k, v in entries.items() if not self._is_expired(v)}
+
+    @staticmethod
+    def _normalize_entry(entry: Any) -> dict:
+        """Normalize a cache entry, accepting the pre-0.1.7 plain-value layout."""
+        if isinstance(entry, dict) and "value" in entry and "expires" in entry:
+            return entry
+        return {"value": entry, "expires": None}
 
     def _write_file(self, data: dict) -> None:
         """Write cache data to file."""
@@ -207,3 +225,31 @@ class FileCache(BaseCache):
 DEFAULT_CACHE_TTL = 300  # 5 minutes in seconds
 
 memory_cache = MemoryCache()
+
+
+def cache_set(
+    cache: BaseCache, key: str, value: Any, ttl: Optional[float] = None
+) -> None:
+    """Store ``value`` in ``cache``, tolerating the pre-0.1.7 ``set`` signature.
+
+    Custom caches written against use-nacos 0.1.6 implement
+    ``set(self, key, value)`` without the ``ttl`` keyword. Passing ``ttl`` to
+    them raises ``TypeError``, so the keyword is only used when the
+    implementation accepts it.
+    """
+    try:
+        parameters = inspect.signature(cache.set).parameters
+    except (TypeError, ValueError):
+        parameters = None
+    accepts_ttl = (
+        parameters is None
+        or "ttl" in parameters
+        or any(
+            parameter.kind is inspect.Parameter.VAR_KEYWORD
+            for parameter in parameters.values()
+        )
+    )
+    if accepts_ttl:
+        cache.set(key, value, ttl=ttl)
+    else:
+        cache.set(key, value)

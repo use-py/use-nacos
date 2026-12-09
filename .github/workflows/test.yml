@@ -6,11 +6,15 @@ on:
       - "src/**"
       - "tests/**"
       - ".github/**"
+      - "pyproject.toml"
+      - "uv.lock"
   pull_request:
     paths:
       - "src/**"
       - "tests/**"
       - ".github/**"
+      - "pyproject.toml"
+      - "uv.lock"
 
 jobs:
   lint:
