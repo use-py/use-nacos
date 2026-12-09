@@ -15,6 +15,7 @@ import httpx
 from ..cache import (
     DEFAULT_CACHE_TTL,
     BaseCache,
+    cache_set,
     memory_cache,
 )
 from ..exception import HTTPResponseError
@@ -291,7 +292,7 @@ class ConfigOperationMixin:
         try:
             config = self._get(data_id, group, tenant)
             # Cache with TTL (default 5 minutes)
-            cache.set(config_key, config, ttl=DEFAULT_CACHE_TTL)
+            cache_set(cache, config_key, config, ttl=DEFAULT_CACHE_TTL)
             return _serialize_config(config, serializer)
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             logger.error(
@@ -375,7 +376,7 @@ class ConfigOperationMixin:
                     last_config = self._get(data_id, group, tenant)
                     last_md5 = _get_md5(last_config)
                     # Cache with TTL (default 5 minutes)
-                    cache.set(config_key, last_config, ttl=DEFAULT_CACHE_TTL)
+                    cache_set(cache, config_key, last_config, ttl=DEFAULT_CACHE_TTL)
                     self._config_callback(callback, last_config, serializer)
                 except Exception as exc:
                     logging.error(
@@ -454,7 +455,7 @@ class ConfigAsyncOperationMixin:
         try:
             config = await self._get(data_id, group, tenant)
             # Cache with TTL (default 5 minutes)
-            cache.set(config_key, config, ttl=DEFAULT_CACHE_TTL)
+            cache_set(cache, config_key, config, ttl=DEFAULT_CACHE_TTL)
             return _serialize_config(config, serializer)
         except (httpx.ConnectError, httpx.TimeoutException) as exc:
             logger.error(
@@ -538,7 +539,7 @@ class ConfigAsyncOperationMixin:
                     last_config = await self._get(data_id, group, tenant)
                     last_md5 = _get_md5(last_config)
                     # Cache with TTL (default 5 minutes)
-                    cache.set(config_key, last_config, ttl=DEFAULT_CACHE_TTL)
+                    cache_set(cache, config_key, last_config, ttl=DEFAULT_CACHE_TTL)
                     await self._config_callback(callback, last_config, serializer)
                 except asyncio.CancelledError:
                     break

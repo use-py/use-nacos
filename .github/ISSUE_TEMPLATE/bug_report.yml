@@ -1,0 +1,83 @@
+name: Bug report
+description: Report something that does not work as documented
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to file a bug report. Please fill in as much
+        detail as you can — a minimal reproduction makes fixes much faster.
+
+        For usage questions, please check the README and existing issues first.
+
+  - type: checkboxes
+    id: checklist
+    attributes:
+      label: Pre-submission checklist
+      options:
+        - label: I searched existing issues and this is not a duplicate.
+          required: true
+        - label: I reproduced the problem with the latest released version.
+          required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the actual behavior, including any traceback.
+      placeholder: |
+        Calling client.config.get(...) raises ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect to happen?
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: A short, runnable snippet. Remove credentials before pasting.
+      render: python
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: use-nacos version
+      description: Output of `pip show use-nacos`, or the version line from `uv pip list`.
+      placeholder: "0.1.7"
+    validations:
+      required: true
+
+  - type: input
+    id: python
+    attributes:
+      label: Python version and OS
+      placeholder: "Python 3.11.9 on Ubuntu 24.04"
+    validations:
+      required: true
+
+  - type: input
+    id: nacos
+    attributes:
+      label: Nacos server version
+      description: Only relevant if the bug involves talking to a real server.
+      placeholder: "2.3.2"
+    validations:
+      required: false
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: Relevant logs
+      description: Tracebacks or debug logs. Remove secrets first.
+      render: shell
+    validations:
+      required: false

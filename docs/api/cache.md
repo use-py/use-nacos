@@ -16,13 +16,16 @@ use-nacos 提供了灵活的缓存机制，用于缓存 Nacos 配置和服务实
 
 ### 方法
 
-#### `set(key, value)`
+#### `set(key, value, ttl=None)`
 
-设置缓存值。
+设置缓存值，可选设置过期时间。
 
 **参数:**
 - `key` (str): 缓存键
 - `value` (Any): 缓存值
+- `ttl` (Optional[float]): 过期时间（秒）。为 `None` 时永不过期
+
+**返回:** `None`
 
 **示例:**
 ```python
@@ -30,6 +33,7 @@ from use_nacos.cache import BaseCache
 
 cache = BaseCache()  # 需要子类实现
 cache.set("service_config", {"timeout": 30})
+cache.set("short_lived", "value", ttl=60)  # 60 秒后过期
 ```
 
 ---
@@ -145,6 +149,7 @@ config = cache.get("config")
 - 文件 I/O 有一定性能开销
 - 需要文件系统写入权限
 - 缓存文件会随时间增长
+- 0.1.6 生成的旧缓存文件（`{key: value}` 格式）仍可读取，其中的条目不会过期
 
 ---
 
@@ -181,14 +186,17 @@ config = memory_cache.get("config")
 
 ```python
 from use_nacos.cache import BaseCache
-import redis
 
 class RedisCache(BaseCache):
     def __init__(self, redis_client):
         self.client = redis_client
 
-    def set(self, key, value):
-        self.client.set(key, value)
+    def set(self, key, value, ttl=None):
+        # ttl 单位为秒；为 None 时表示不过期
+        if ttl is None:
+            self.client.set(key, value)
+        else:
+            self.client.set(key, value, ex=int(ttl))
 
     def get(self, key):
         return self.client.get(key)
@@ -196,11 +204,25 @@ class RedisCache(BaseCache):
     def exists(self, key):
         return self.client.exists(key) > 0
 
+    def delete(self, key):
+        return self.client.delete(key) > 0
+
+    def clear(self):
+        self.client.flushdb()
+
+    def cleanup_expired(self):
+        # Redis 自身负责过期，这里无需额外处理
+        return 0
+
 # 使用
 import redis
 redis_client = redis.Redis(host='localhost', port=6379)
 cache = RedisCache(redis_client)
 ```
+
+> **向后兼容**：`set()` 的 `ttl` 参数带默认值，因此 0.1.6 时期只实现
+> `set(self, key, value)` 的自定义缓存子类仍然可用。use-nacos 在调用前会
+> 检查签名，只有在子类接受 `ttl` 时才传入该参数。
 
 ---
 
