@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Minimum Python is now 3.11** (was 3.8). The `tomli` fallback dependency is
+  gone; TOML parsing uses the standard-library `tomllib`.
+- CI now tests Python 3.11 and 3.12 only, runs `uv sync --locked`, and uses
+  `astral-sh/setup-uv@v7` with its built-in cache instead of a hand-rolled
+  `.venv` cache.
+
 ## [0.1.7] - 2026-12-09
 
 ### Added
