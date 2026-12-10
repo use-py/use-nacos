@@ -6,15 +6,10 @@ from Nacos in various formats (JSON, YAML, TOML, plain text).
 
 import abc
 import json
-import sys
+import tomllib
 from typing import Any, Union
 
 import yaml
-
-if sys.version_info >= (3, 11):
-    import tomllib
-else:
-    import tomli as tomllib
 
 
 class Serializer(abc.ABC):

@@ -4,7 +4,7 @@ Thanks for helping out. This guide covers the local workflow for this repository
 
 ## Prerequisites
 
-- Python 3.8 or newer (the CI matrix runs 3.8 through 3.12)
+- Python 3.11 or newer (the CI matrix runs 3.11 and 3.12)
 - [uv](https://docs.astral.sh/uv/) for dependency and environment management
 - A running Nacos server only if you want to run the integration tests
 
@@ -69,8 +69,9 @@ the version or push tags in a pull request unless asked to.
 - Line length is 88 characters (`black`, `isort` profile `black`, `flake8`).
 - Public functions and classes carry docstrings with `Args`, `Returns`, and
   `Raises` sections, matching the existing modules.
-- Keep type annotations on public APIs; the project supports Python 3.8, so use
-  `typing.Optional`/`typing.List` rather than `X | None` and `list[X]`.
+- Keep type annotations on public APIs. The project now requires Python 3.11, so
+  `X | None` and `list[X]` are supported; existing code still uses
+  `typing.Optional`/`typing.List`, so match the surrounding module.
 
 ## Reporting bugs
 
