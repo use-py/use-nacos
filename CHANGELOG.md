@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `config.subscribe(callback=...)` now actually invokes the callback. The sync
+  path called `_config_callback()` without `self` (raising `TypeError`), and
+  the async path referenced the non-existent
+  `asyncio.iscoroutine_function` (raising `AttributeError`). Both errors were
+  swallowed by the subscription loop and logged only, so callbacks never ran.
+  Sync callbacks now work, and async subscriptions accept both sync and async
+  callbacks.
+
 ### Changed
 
 - **Minimum Python is now 3.11** (was 3.8). The `tomli` fallback dependency is
