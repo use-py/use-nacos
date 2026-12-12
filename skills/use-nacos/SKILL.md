@@ -16,7 +16,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 - 在同步或 async Python 服务里，通过 Nacos Open API v1 读写配置（`dataId` / `group` / `tenant`）。
 - 注册或注销服务实例、维持临时实例心跳、按权重挑一个健康实例。
-- 自己实现配置变更长轮询（`config.subscriber()`），或等 `config.subscribe()` 回调 bug 修复后再用回调。
+- 用 `config.subscribe(callback=...)` 接收配置变更通知，或自己实现 `config.subscriber()` 长轮询（回调修复见 PR #32）。
 - FastAPI 等 async 应用在 lifespan 里创建 `NacosAsyncClient`、注册实例、启动心跳。
 - 配置中心暂时不可用时，用 `MemoryCache` / `FileCache` 回退到上一次读到的配置。
 - 调 service / namespace 管理接口（`/nacos/v1/ns/service`、`/nacos/v1/console/namespaces`）。
@@ -26,7 +26,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 - 需要 Nacos 2.x gRPC 长连接、服务端推送、实例变更订阅：本库只发 HTTP Open API v1 请求。
 - 需要 `accessToken` 登录 / 刷新：本库只把 `username` / `password` 作为 query 参数附加到每个请求。
 - 需要构造器里的 `namespace_id` / `NACOS_NAMESPACE` 自动作用到所有请求：当前实现只保存，不注入 endpoint。
-- 需要开箱即用的配置变更回调：0.1.7 的同步和异步 `subscribe()` 回调路径都会抛异常（见下）。
+- 已经安装 0.1.7 且不打算升级：该版本同步和异步 `subscribe()` 回调路径都会抛异常（修复在 PR #32，见 Subscription 节）。
 - 需要实例代理走 HTTPS：`instance.request()` 固定拼 `http://{ip}:{port}`。
 - 需要完整 Nacos OpenAPI 覆盖、重连退避、限流或指标：库只做薄封装。
 
@@ -116,7 +116,7 @@ with NacosClient(server_addr="http://127.0.0.1:8848") as client:
 
 ## Subscription/callback registration
 
-**0.1.7 的 `config.subscribe(callback=...)` 不会调用回调。** 这是当前 `main` 也存在的实现缺陷：
+**已发布的 0.1.7 中 `config.subscribe(callback=...)` 不会调用回调。** 这是 0.1.7 的实现缺陷，已在 PR #32 修复（`main` 尚未包含）：
 
 - 同步路径：`ConfigOperationMixin._config_callback()` 少了 `self` / `@staticmethod`，检测到变更后抛 `TypeError: ... takes 3 positional arguments but 4 were given`。
 - 异步路径：把 `asyncio.iscoroutinefunction` 写成了 `asyncio.iscoroutine_function`，检测到变更后抛 `AttributeError: module 'asyncio' has no attribute 'iscoroutine_function'`。
@@ -138,7 +138,7 @@ stop = await async_client.config.subscribe(
 stop.cancel()
 ```
 
-0.1.7 下需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`：
+0.1.7 下需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`；升级到包含 PR #32 的版本后可以直接用上面的 `subscribe(callback=...)`：
 
 ```python
 # file: watch_config.py
@@ -223,7 +223,7 @@ async def read_config(data_id: str, request: Request):
 - `register()` 是启动路径上的直接请求；Nacos 不可达时应用启动会失败。
 - `heartbeat()` 要 `await` 才拿到 `asyncio.Task`，shutdown 时必须 `cancel()`。
 - 先 cancel 后台任务，再 `await nacos.close()`；`close()` 不会替你停心跳或订阅。
-- 配置订阅也可以放进同一个 lifespan，但 0.1.7 的 callback 不触发；需要通知时用上一节的 `subscriber()` 轮询。
+- 配置订阅也可以放进同一个 lifespan；0.1.7 的 callback 不触发，需要通知时用上一节的 `subscriber()` 轮询，或升级到包含 PR #32 的版本。
 - `NacosAsyncClient` 的 `config` / `instance` 是异步 endpoint；`service` / `namespace` 仍是同步 endpoint 类，方法返回 `NacosAsyncClient.request()` 的协程，所以要 `await async_client.service.list(...)`。
 
 ## Config/service endpoints
@@ -328,7 +328,7 @@ client.namespace.list()
 
 ## Common pitfalls
 
-1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。需要通知时用 `subscriber()` 自己轮询（见 Subscription 节）。
+1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。PR #32 已修复（同步回调可用，异步回调支持 sync/async 两种），升级前需要通知时用 `subscriber()` 自己轮询（见 Subscription 节）。
 2. **`namespace_id` / `NACOS_NAMESPACE` 不会自动生效**：构造器只保存 `self.namespace_id`，所有 endpoint 都用自己的参数默认值。配置调用传 `tenant=`，实例/服务调用传 `namespace_id=`，否则一直落在 public namespace。
 3. **客户端环境变量是 `NACOS_SERVER_ADDR`**：`SERVER_ADDR` 只被 `tests/test_instance.py` 读取；跑真实服务测试时建议两个都设成同一个地址。
 4. **注入的 `httpx.Client` 会被改造**：`base_url`、`timeout=60s`、`headers` 都被覆盖，自定义 header 和 timeout 丢失；`http_retries` 只在库自己建 client 时生效。
@@ -354,7 +354,7 @@ uv sync --locked --group test
 uv run pytest tests/ -q
 ```
 
-预期：`32 passed, 17 skipped`。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以 0.1.7 的 subscribe 回调 bug 不会被无服务基线发现。
+预期：不含 PR #32 时 `32 passed, 17 skipped`，包含该修复时 `36 passed, 17 skipped`（新增 4 个 `httpx.MockTransport` 订阅回调用例）。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以 0.1.7 的 subscribe 回调 bug 不会被无服务基线发现。
 
 隔离环境验证（不要复用仓库 `.venv`）：
 
