@@ -13,6 +13,16 @@
 
 A python nacos client based on the official [open-api](https://nacos.io/zh-cn/docs/open-api.html).
 
+## AI Skill
+
+This repository ships an installable skill for AI agents:
+
+```bash
+npx skills add use-py/use-nacos --skill use-nacos
+```
+
+After installation, an agent can follow `SKILL.md` to get dependency setup, initialization, common integration patterns, and troubleshooting.
+
 ## install
 
 ```shell
