@@ -22,7 +22,7 @@ from ..cache import (
 from ..exception import HTTPResponseError
 from ..serializer import AutoSerializer, Serializer
 from ..typings import SyncAsync
-from .endpoint import Endpoint
+from .endpoint import _UNSET_NAMESPACE, Endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -90,7 +90,7 @@ class _BaseConfigEndpoint(Endpoint):
     """Base configuration endpoint with common operations."""
 
     def _get(
-        self, data_id: str, group: str, tenant: Optional[str] = ""
+        self, data_id: str, group: str, tenant: Optional[str] = _UNSET_NAMESPACE
     ) -> SyncAsync[Any]:
         """Get configuration content from Nacos.
 
@@ -117,7 +117,7 @@ class _BaseConfigEndpoint(Endpoint):
         data_id: str,
         group: str,
         content: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         type: Optional[str] = None,
     ) -> SyncAsync[Any]:
         """Publish a configuration.
@@ -156,7 +156,7 @@ class _BaseConfigEndpoint(Endpoint):
         self,
         data_id: str,
         group: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
     ) -> SyncAsync[Any]:
         """Delete a configuration.
 
@@ -186,7 +186,7 @@ class _BaseConfigEndpoint(Endpoint):
         data_id: str,
         group: str,
         content_md5: Optional[str] = None,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
     ) -> str:
         """Format listening configuration for long-polling.
 
@@ -206,7 +206,7 @@ class _BaseConfigEndpoint(Endpoint):
         data_id: str,
         group: str,
         content_md5: Optional[str] = None,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         timeout: int = 30_000,
     ) -> SyncAsync[Any]:
         """Long-polling for configuration changes.
@@ -223,6 +223,8 @@ class _BaseConfigEndpoint(Endpoint):
         Returns:
             Changed data_id if configuration was updated, empty string otherwise.
         """
+        if tenant is _UNSET_NAMESPACE:
+            tenant = self.client.namespace_id
         listening_configs = self._format_listening_configs(
             data_id, group, content_md5, tenant
         )
@@ -260,7 +262,7 @@ class ConfigOperationMixin:
         self,
         data_id: str,
         group: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         *,
         serializer: Optional[Union["Serializer", bool]] = None,
         cache: Optional[BaseCache] = None,
@@ -289,6 +291,8 @@ class ConfigOperationMixin:
             >>> # Get as dict (auto-detect format)
             >>> config = client.config.get("app.yaml", "DEFAULT_GROUP", serializer=True)
         """
+        if tenant is _UNSET_NAMESPACE:
+            tenant = self.client.namespace_id
         cache = cache or memory_cache
         config_key = _get_config_key(data_id, group, tenant)
         try:
@@ -321,7 +325,7 @@ class ConfigOperationMixin:
         self,
         data_id: str,
         group: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         timeout: Optional[int] = 30_000,
         serializer: Optional[Union["Serializer", bool]] = None,
         cache: Optional[BaseCache] = None,
@@ -353,6 +357,8 @@ class ConfigOperationMixin:
             >>> # Later, to stop:
             >>> stop_event.cancel()
         """
+        if tenant is _UNSET_NAMESPACE:
+            tenant = self.client.namespace_id
         cache = cache or memory_cache
         config_key = _get_config_key(data_id, group, tenant)
         last_md5 = _get_md5(cache.get(config_key) or "")
@@ -420,7 +426,7 @@ class ConfigAsyncOperationMixin:
         self,
         data_id: str,
         group: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         *,
         serializer: Optional[Union["Serializer", bool]] = None,
         cache: Optional[BaseCache] = None,
@@ -451,6 +457,8 @@ class ConfigAsyncOperationMixin:
             ...     "app.yaml", "DEFAULT_GROUP", serializer=True
             ... )
         """
+        if tenant is _UNSET_NAMESPACE:
+            tenant = self.client.namespace_id
         cache = cache or memory_cache
         config_key = _get_config_key(data_id, group, tenant)
         try:
@@ -483,7 +491,7 @@ class ConfigAsyncOperationMixin:
         self,
         data_id: str,
         group: str,
-        tenant: Optional[str] = "",
+        tenant: Optional[str] = _UNSET_NAMESPACE,
         timeout: Optional[int] = 30_000,
         serializer: Optional[Union["Serializer", bool]] = None,
         cache: Optional[BaseCache] = None,
@@ -516,6 +524,8 @@ class ConfigAsyncOperationMixin:
             >>> # Later, to stop:
             >>> stop_event.cancel()
         """
+        if tenant is _UNSET_NAMESPACE:
+            tenant = self.client.namespace_id
         cache = cache or memory_cache
         config_key = _get_config_key(data_id, group, tenant)
         last_md5 = _get_md5(cache.get(config_key) or "")

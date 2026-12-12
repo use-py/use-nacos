@@ -4,7 +4,7 @@ import logging
 from typing import Any, Optional
 
 from ..typings import SyncAsync
-from .endpoint import Endpoint
+from .endpoint import _UNSET_NAMESPACE, Endpoint
 
 logger = logging.getLogger(__name__)
 
@@ -26,7 +26,7 @@ class ServiceEndpoint(Endpoint):
     def create(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         protect_threshold: Optional[float] = 0,
         metadata: Optional[str] = None,
@@ -69,7 +69,7 @@ class ServiceEndpoint(Endpoint):
     def delete(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
     ) -> SyncAsync[Any]:
         """Delete a service.
@@ -99,7 +99,7 @@ class ServiceEndpoint(Endpoint):
         self,
         page_no: Optional[int] = 1,
         page_size: Optional[int] = 20,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
     ) -> SyncAsync[Any]:
         """List services with pagination.
@@ -132,7 +132,7 @@ class ServiceEndpoint(Endpoint):
     def update(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         protect_threshold: Optional[float] = None,
         metadata: Optional[str] = None,
@@ -174,7 +174,7 @@ class ServiceEndpoint(Endpoint):
     def get(
         self,
         service_name: str,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
     ) -> SyncAsync[Any]:
         """Get service details.

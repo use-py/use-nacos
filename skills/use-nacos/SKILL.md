@@ -7,7 +7,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 # use-nacos
 
-基准版本：**use-nacos 0.1.7**（tag `0.1.7`；当前 `main` 为 commit `540a345`，2026-12-10）。当前 `main` 的 `pyproject.toml` 要求 Python **>=3.11**。
+基准版本：**use-nacos 0.1.7**（tag `0.1.7`）。本文件同时记录 **0.1.7 之后的 `main` / Unreleased 行为**；当前 `main` 的 `pyproject.toml` 要求 Python **>=3.11**。
 本文件以仓库 `src/`、`pyproject.toml`、README 和 `tests/` 为准；`docs/` 下部分示例仍在用旧的 `server=` / `server_addresses=` 参数，不要照抄。
 
 ## When to use / When not to use
@@ -16,7 +16,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 - 在同步或 async Python 服务里，通过 Nacos Open API v1 读写配置（`dataId` / `group` / `tenant`）。
 - 注册或注销服务实例、维持临时实例心跳、按权重挑一个健康实例。
-- 用 `config.subscribe(callback=...)` 接收配置变更通知，或自己实现 `config.subscriber()` 长轮询（回调修复见 PR #32）。
+- 用 `config.subscribe(callback=...)` 接收配置变更通知，或自己实现 `config.subscriber()` 长轮询（0.1.7 之后的版本已修复回调）。
 - FastAPI 等 async 应用在 lifespan 里创建 `NacosAsyncClient`、注册实例、启动心跳。
 - 配置中心暂时不可用时，用 `MemoryCache` / `FileCache` 回退到上一次读到的配置。
 - 调 service / namespace 管理接口（`/nacos/v1/ns/service`、`/nacos/v1/console/namespaces`）。
@@ -25,9 +25,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 - 需要 Nacos 2.x gRPC 长连接、服务端推送、实例变更订阅：本库只发 HTTP Open API v1 请求。
 - 需要 `accessToken` 登录 / 刷新：本库只把 `username` / `password` 作为 query 参数附加到每个请求。
-- 需要构造器里的 `namespace_id` / `NACOS_NAMESPACE` 自动作用到所有请求：当前实现只保存，不注入 endpoint。
-- 已经安装 0.1.7 且不打算升级：该版本同步和异步 `subscribe()` 回调路径都会抛异常（修复在 PR #32，见 Subscription 节）。
-- 需要实例代理走 HTTPS：`instance.request()` 固定拼 `http://{ip}:{port}`。
+- 已经安装 0.1.7 且不打算升级：该版本同步和异步 `subscribe()` 回调路径都会抛异常（0.1.7 之后的版本已修复，见 Subscription 节）。
 - 需要完整 Nacos OpenAPI 覆盖、重连退避、限流或指标：库只做薄封装。
 
 ## Install & prerequisites
@@ -116,7 +114,7 @@ with NacosClient(server_addr="http://127.0.0.1:8848") as client:
 
 ## Subscription/callback registration
 
-**已发布的 0.1.7 中 `config.subscribe(callback=...)` 不会调用回调。** 这是 0.1.7 的实现缺陷，已在 PR #32 修复（`main` 尚未包含）：
+**已发布的 0.1.7 中 `config.subscribe(callback=...)` 不会调用回调。** 这是 0.1.7 的实现缺陷，0.1.7 之后的 `main` / Unreleased 已修复：
 
 - 同步路径：`ConfigOperationMixin._config_callback()` 少了 `self` / `@staticmethod`，检测到变更后抛 `TypeError: ... takes 3 positional arguments but 4 were given`。
 - 异步路径：把 `asyncio.iscoroutinefunction` 写成了 `asyncio.iscoroutine_function`，检测到变更后抛 `AttributeError: module 'asyncio' has no attribute 'iscoroutine_function'`。
@@ -138,7 +136,7 @@ stop = await async_client.config.subscribe(
 stop.cancel()
 ```
 
-0.1.7 下需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`；升级到包含 PR #32 的版本后可以直接用上面的 `subscribe(callback=...)`：
+0.1.7 下需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`；升级到 0.1.7 之后的修复版本后可以直接用上面的 `subscribe(callback=...)`：
 
 ```python
 # file: watch_config.py
@@ -223,7 +221,7 @@ async def read_config(data_id: str, request: Request):
 - `register()` 是启动路径上的直接请求；Nacos 不可达时应用启动会失败。
 - `heartbeat()` 要 `await` 才拿到 `asyncio.Task`，shutdown 时必须 `cancel()`。
 - 先 cancel 后台任务，再 `await nacos.close()`；`close()` 不会替你停心跳或订阅。
-- 配置订阅也可以放进同一个 lifespan；0.1.7 的 callback 不触发，需要通知时用上一节的 `subscriber()` 轮询，或升级到包含 PR #32 的版本。
+- 配置订阅也可以放进同一个 lifespan；0.1.7 的 callback 不触发，需要通知时用上一节的 `subscriber()` 轮询，或升级到 0.1.7 之后的修复版本。
 - `NacosAsyncClient` 的 `config` / `instance` 是异步 endpoint；`service` / `namespace` 仍是同步 endpoint 类，方法返回 `NacosAsyncClient.request()` 的协程，所以要 `await async_client.service.list(...)`。
 
 ## Config/service endpoints
@@ -265,7 +263,7 @@ with NacosClient() as client:
     print(response.status_code)
 ```
 
-注意：`instance.request()` 在未传 `instance=` 时先调 `get_one_healthy()`，再向选中的 `http://ip:port/path` 发请求；`my_service` 是服务名，不是方法名。拼错属性名不会抛 `AttributeError`，而是静默变成另一个服务名。
+注意：`instance.request()` 在未传 `instance=` 时先调 `get_one_healthy()`，默认再向选中的 `http://ip:port/path` 发请求；显式传 `scheme="https"` 时目标是 `https://ip:port/path`。库不会从服务发现结果或端口号猜测协议；`my_service` 是服务名，不是方法名。拼错属性名不会抛 `AttributeError`，而是静默变成另一个服务名。
 
 service / namespace 管理接口示例：
 
@@ -285,25 +283,27 @@ client.namespace.list()
 | `server_addr` | `NACOS_SERVER_ADDR` → `"http://localhost:8848/"` | 作为 `httpx` 的 `base_url` |
 | `username` | `NACOS_USERNAME` → 无 | 有值时作为 query 参数附加到每个请求 |
 | `password` | `NACOS_PASSWORD` → 无 | 有值时作为 query 参数附加到每个请求 |
-| `namespace_id` | `NACOS_NAMESPACE` → `""` | **只保存，不注入 endpoint**；配置调用要传 `tenant=`，实例/服务调用要传 `namespace_id=` |
-| `client` | 自动新建 `httpx.Client` / `httpx.AsyncClient` | 传入后 base_url、timeout、headers 会被覆盖 |
+| `namespace_id` | 未传时 `NACOS_NAMESPACE` → `""` | 作为 endpoint 中被省略的 `tenant` / `namespace_id` 的默认值 |
+| `client` | 自动新建 `httpx.Client` / `httpx.AsyncClient` | 注入实例的 timeout、headers 和非空 base_url 原样保留；base_url 为空时补 `server_addr` |
 | `http_retries` | `3`（keyword-only） | 只在未传 `client` 时用于默认 transport |
 
-固定行为：超时被设为 **60 秒**；`User-Agent` 被设为 `use-py/use-nacos`；注入 client 上的自定义 headers 会被整体替换，自定义 timeout 也会被覆盖。
+固定行为：库自建 client 的超时被设为 **60 秒**，`User-Agent` 为 `use-py/use-nacos`，`http_retries` 只影响这个自建 transport。注入 client 不做这些覆盖；要代理到 Nacos 时请给它配置 base_url 或让空 base_url 使用 `server_addr`。
 
 常用方法参数与默认值：
 
 | 调用 | 关键参数 |
 | --- | --- |
-| `config.get(data_id, group, ...)` | `tenant=""`、`serializer=None`、`cache=memory_cache`、`default=None` |
-| `config.publish(data_id, group, content, ...)` | `tenant=""`、`type=None`；`content` 是字符串 |
-| `config.delete(data_id, group, ...)` | `tenant=""` |
-| `config.subscribe(...)` | `tenant=""`、`timeout=30_000` 毫秒、`serializer=None`、`cache=None`、`callback=None` |
-| `config.subscriber(...)` | `content_md5=None`、`tenant=""`、`timeout=30_000` 毫秒 |
-| `instance.register(...)` | `namespace_id=""`、`weight=1.0`、`enabled=True`、`healthy=True`、`metadata=None`（JSON 字符串）、`cluster_name=None`、`group_name=None`、`ephemeral=None` |
-| `instance.list(...)` | `namespace_id=None`、`group_name=None`、`clusters=None`、`healthy_only=False` |
+| `config.get(data_id, group, ...)` | `tenant` 未传时用 client 默认；`serializer=None`、`cache=memory_cache`、`default=None` |
+| `config.publish(data_id, group, content, ...)` | `tenant` 未传时用 client 默认；`type=None`；`content` 是字符串 |
+| `config.delete(data_id, group, ...)` | `tenant` 未传时用 client 默认 |
+| `config.subscribe(...)` | `tenant` 未传时用 client 默认；`timeout=30_000` 毫秒、`serializer=None`、`cache=None`、`callback=None` |
+| `config.subscriber(...)` | `content_md5=None`、`tenant` 未传时用 client 默认、`timeout=30_000` 毫秒 |
+| `instance.register(...)` | `namespace_id` 未传时用 client 默认；`weight=1.0`、`enabled=True`、`healthy=True`、`metadata=None`（JSON 字符串）、`cluster_name=None`、`group_name=None`、`ephemeral=None` |
+| `instance.list(...)` | `namespace_id` 未传时用 client 默认；`group_name=None`、`clusters=None`、`healthy_only=False` |
 | `instance.heartbeat(...)` | `weight=1.0`、`interval=1_000` 毫秒、`skip_exception=True` |
-| `service.*` | `namespace_id=None`（`get` 默认是 `""`） |
+| `service.*` | `namespace_id` 未传时用 client 默认 |
+
+显式 namespace 参数始终优先：`""` 会明确请求 public namespace，`None` 会按原值发送（httpx 通常编码为空值），不会被构造器默认替换。
 
 配置缓存行为：
 
@@ -328,10 +328,10 @@ client.namespace.list()
 
 ## Common pitfalls
 
-1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。PR #32 已修复（同步回调可用，异步回调支持 sync/async 两种），升级前需要通知时用 `subscriber()` 自己轮询（见 Subscription 节）。
-2. **`namespace_id` / `NACOS_NAMESPACE` 不会自动生效**：构造器只保存 `self.namespace_id`，所有 endpoint 都用自己的参数默认值。配置调用传 `tenant=`，实例/服务调用传 `namespace_id=`，否则一直落在 public namespace。
+1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。0.1.7 之后的版本已修复（同步回调可用，异步回调支持 sync/async 两种），旧版本需要通知时用 `subscriber()` 自己轮询（见 Subscription 节）。
+2. **构造器 namespace 只给“省略参数”兜底**：配置用 `tenant=`，实例/服务用 `namespace_id=`。显式 `""` 仍请求 public namespace，显式 `None` 不会被默认 namespace 替换；只有省略参数才继承 `namespace_id` / `NACOS_NAMESPACE`。
 3. **客户端环境变量是 `NACOS_SERVER_ADDR`**：`SERVER_ADDR` 只被 `tests/test_instance.py` 读取；跑真实服务测试时建议两个都设成同一个地址。
-4. **注入的 `httpx.Client` 会被改造**：`base_url`、`timeout=60s`、`headers` 都被覆盖，自定义 header 和 timeout 丢失；`http_retries` 只在库自己建 client 时生效。
+4. **注入的 `httpx.Client` 保留自己的配置**：timeout、headers 和非空 base_url 不再被覆盖；base_url 为空时才补 `server_addr`。`http_retries` 只在库自己建 client 时生效。
 5. **默认缓存是所有 client 共享的**：`config.get()` / `subscribe()` 默认写全局 `memory_cache`，不同 client、不同测试之间会串数据。隔离用 `MemoryCache()` 或先 `memory_cache.clear()`。
 6. **`get()` 的 fallback 只认网络错误**：只捕获 `ConnectError` / `TimeoutException`；401/403/500 直接抛 `HTTPResponseError`。另外 cache miss 且带 serializer 时，`None` 会被喂给 JSON 解析器而抛 `TypeError`。
 7. **异步 client 只替换了 config / instance**：`service` / `namespace` 仍是同步 endpoint 类；它们返回协程，`await` 后可用，但不要按同步返回值直接使用。
@@ -354,7 +354,7 @@ uv sync --locked --group test
 uv run pytest tests/ -q
 ```
 
-预期：不含 PR #32 时 `32 passed, 17 skipped`，包含该修复时 `36 passed, 17 skipped`（新增 4 个 `httpx.MockTransport` 订阅回调用例）。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以 0.1.7 的 subscribe 回调 bug 不会被无服务基线发现。
+预期：0.1.7 基线是 `36 passed, 17 skipped`；0.1.7 之后的行为修复分支是 `52 passed, 19 skipped`（订阅回调、namespace 注入、注入 client 保留配置和 HTTPS 代理的 `httpx.MockTransport` 回归都在其中）。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以真实服务下的订阅回调路径仍需要服务端验证。
 
 隔离环境验证（不要复用仓库 `.venv`）：
 
@@ -473,12 +473,12 @@ print("offline checks OK")
 - `instance.register()` 返回 `"ok"`；`instance.list(healthy_only=True)` 的 `hosts` 为空时，`get_one_healthy()` 抛 `EmptyHealthyInstanceError`。
 - `heartbeat()` 同步拿到 `threading.Event`、异步拿到 `asyncio.Task`，`cancel()` 后不再发 `/beat` 请求。
 - FastAPI 的 lifespan 能启动和关闭；用真实 client 时 register 失败会阻止启动。
-- 真实 Nacos 服务未在本次验证中使用；鉴权、namespace 隔离、真实长轮询时长和订阅回调修复后的行为都没有服务端证据。
+- 真实 Nacos 服务未在本次验证中使用；鉴权、namespace 隔离、真实长轮询时长、订阅回调和 HTTPS 实例证书握手都没有服务端证据。
 
 ## Version & compatibility
 
-- **基准**：`use-nacos 0.1.7`（tag `0.1.7`，2026-12-09；当前 `main` commit `540a345`，2026-12-10）。
-- **Python 边界**：当前 `main` 要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上已发布的 0.1.7 元数据仍是 `>=3.8`，并用 `tomli` 给 3.8–3.10 提供 TOML 解析。main 与 tag 的 `src/` 差异只有 `serializer.py` 的 `tomli` → `tomllib` 回退，公开 API 相同。
+- **基准**：`use-nacos 0.1.7`（tag `0.1.7`，2026-12-09）；本文档的其余行为描述覆盖 0.1.7 之后的 `main` / Unreleased。
+- **Python 边界**：当前 `main` 要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上已发布的 0.1.7 元数据仍是 `>=3.8`，并用 `tomli` 给 3.8–3.10 提供 TOML 解析。0.1.7 与当前 `main` 还差 TOML 标准库迁移、订阅回调修复和本页记录的 namespace / client / HTTPS 行为修复。
 - **依赖**：`httpx>=0.27.0,<1.0.0`、`pyyaml>=6.0`；FastAPI 不是运行时依赖。
 - **没有 `__version__`**：`use_nacos.__version__` 不存在；判断安装版本用 `importlib.metadata.version("use-nacos")`。
 - **Nacos 兼容性**：只覆盖 HTTP Open API v1（`/nacos/v1/...`）；没有 gRPC、服务端推送、`accessToken` 登录刷新。仓库 docker compose 使用 `nacos/nacos-server`，暴露 8848 / 9848。
