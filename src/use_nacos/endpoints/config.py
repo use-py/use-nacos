@@ -6,6 +6,7 @@ configurations in Nacos, including get, publish, delete, and subscribe.
 
 import asyncio
 import hashlib
+import inspect
 import logging
 import threading
 from typing import Any, Callable, Optional, Union
@@ -239,6 +240,7 @@ class _BaseConfigEndpoint(Endpoint):
 class ConfigOperationMixin:
     """Mixin for synchronous configuration operations."""
 
+    @staticmethod
     def _config_callback(
         callback: Optional[Callable], config: Any, serializer: Any
     ) -> None:
@@ -410,10 +412,9 @@ class ConfigAsyncOperationMixin:
             return
 
         config = _serialize_config(config, serializer)
-        if asyncio.iscoroutine_function(callback):
-            await callback(config)
-        else:
-            callback(config)
+        result = callback(config)
+        if inspect.isawaitable(result):
+            await result
 
     async def get(
         self,
