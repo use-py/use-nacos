@@ -9,6 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- `namespace_id` / `NACOS_NAMESPACE` now participates in config and naming
+  requests. Omitted `tenant` / `namespace_id` arguments inherit the client's
+  default namespace, while explicitly passed values (including `""` and
+  `None`) are sent unchanged.
+- Injected `httpx.Client` / `httpx.AsyncClient` instances now retain their
+  timeout and headers. An existing non-empty `base_url` is also retained;
+  library-created clients are still configured from `server_addr`, use a
+  60-second timeout, and set the project User-Agent.
 - `config.subscribe(callback=...)` now actually invokes the callback. The sync
   path called `_config_callback()` without `self` (raising `TypeError`), and
   the async path referenced the non-existent
@@ -19,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- Explicit `namespace_id=""` passed to a client constructor is no longer
+  replaced by `NACOS_NAMESPACE`. Explicit `None` also disables namespace
+  fallback instead of being indistinguishable from omitting the argument.
+- **Minimum Python is now 3.11** (was 3.8). The `tomli` fallback dependency is
 - **Minimum Python is now 3.11** (was 3.8). The `tomli` fallback dependency is
   gone; TOML parsing uses the standard-library `tomllib`.
 - CI now tests Python 3.11 and 3.12 only, runs `uv sync --locked`, and uses

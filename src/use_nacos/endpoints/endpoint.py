@@ -1,6 +1,8 @@
 """Base endpoint class for Nacos API."""
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
+
+_UNSET_NAMESPACE: Any = object()
 
 if TYPE_CHECKING:
     from ..client import BaseClient

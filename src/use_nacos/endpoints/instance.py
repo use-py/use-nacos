@@ -17,7 +17,7 @@ import httpx
 from .._chooser import Chooser
 from ..exception import EmptyHealthyInstanceError
 from ..typings import BeatType, SyncAsync
-from .endpoint import Endpoint
+from .endpoint import _UNSET_NAMESPACE, Endpoint
 
 _ConsistencyType = Literal["ephemeral", "persist"]
 
@@ -98,6 +98,7 @@ class InstanceOperationMixin:
         instance: Optional[InstanceType] = None,
         service_name: Optional[str] = None,
         *args: Any,
+        scheme: Optional[str] = None,
         **kwargs: Any,
     ) -> SyncAsync[Any]:
         """Make an HTTP request to a service instance.
@@ -108,6 +109,8 @@ class InstanceOperationMixin:
             instance: Specific instance to use. If None, a healthy instance
                 will be selected from the service.
             service_name: Service name for instance discovery.
+            scheme: Explicit instance URL scheme. Only ``http`` and ``https``
+                are supported; defaults to ``http``.
             *args: Additional positional arguments for httpx.request.
             **kwargs: Additional keyword arguments for httpx.request.
 
@@ -121,7 +124,10 @@ class InstanceOperationMixin:
             raise ValueError("Either `instance` or `service_name` should be provided")
         if not instance:
             instance = self.get_one_healthy(service_name)  # type: ignore[assignment]
-        url = f"http://{instance['ip']}:{instance['port']}{path}"  # noqa
+        request_scheme = "http" if scheme is None else scheme
+        if request_scheme not in {"http", "https"}:
+            raise ValueError("scheme must be 'http' or 'https'")
+        url = f"{request_scheme}://{instance['ip']}:{instance['port']}{path}"
         client = self._get_client(instance)
         return client.request(method=method, url=url, *args, **kwargs)
 
@@ -131,7 +137,7 @@ class InstanceOperationMixin:
         ip: str,
         port: int,
         weight: Optional[float] = 1.0,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         ephemeral: Optional[bool] = True,
         interval: Optional[int] = 1_000,
@@ -201,7 +207,7 @@ class InstanceOperationMixin:
     def get_one_healthy(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         clusters: Optional[str] = None,
     ) -> InstanceType:
@@ -267,6 +273,7 @@ class InstanceAsyncOperationMixin:
         instance: Optional[InstanceType] = None,
         service_name: Optional[str] = None,
         *args: Any,
+        scheme: Optional[str] = None,
         **kwargs: Any,
     ) -> SyncAsync[Any]:
         """Make an async HTTP request to a service instance.
@@ -277,6 +284,8 @@ class InstanceAsyncOperationMixin:
             instance: Specific instance to use. If None, a healthy instance
                 will be selected from the service.
             service_name: Service name for instance discovery.
+            scheme: Explicit instance URL scheme. Only ``http`` and ``https``
+                are supported; defaults to ``http``.
             *args: Additional positional arguments for httpx.request.
             **kwargs: Additional keyword arguments for httpx.request.
 
@@ -292,7 +301,10 @@ class InstanceAsyncOperationMixin:
             instance = await self.get_one_healthy(  # type: ignore[assignment,misc]
                 service_name
             )
-        url = f"http://{instance['ip']}:{instance['port']}{path}"  # noqa
+        request_scheme = "http" if scheme is None else scheme
+        if request_scheme not in {"http", "https"}:
+            raise ValueError("scheme must be 'http' or 'https'")
+        url = f"{request_scheme}://{instance['ip']}:{instance['port']}{path}"
         client = await self._get_client(instance)
         return await client.request(method=method, url=url, *args, **kwargs)
 
@@ -302,7 +314,7 @@ class InstanceAsyncOperationMixin:
         ip: str,
         port: int,
         weight: Optional[float] = 1.0,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         ephemeral: Optional[bool] = True,
         interval: Optional[int] = 1_000,
@@ -372,7 +384,7 @@ class InstanceAsyncOperationMixin:
     async def get_one_healthy(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         clusters: Optional[str] = None,
     ) -> InstanceType:
@@ -412,7 +424,7 @@ class _BaseInstanceEndpoint(Endpoint):
         service_name: str,
         ip: str,
         port: int,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         weight: Optional[float] = 1.0,
         enabled: Optional[bool] = True,
         healthy: Optional[bool] = True,
@@ -473,7 +485,7 @@ class _BaseInstanceEndpoint(Endpoint):
         port: int,
         group_name: Optional[str] = None,
         cluster_name: Optional[str] = None,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         ephemeral: Optional[bool] = None,
     ) -> SyncAsync[Any]:
         """Deregister a service instance.
@@ -510,7 +522,7 @@ class _BaseInstanceEndpoint(Endpoint):
     def list(
         self,
         service_name: str,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         clusters: Optional[str] = None,
         healthy_only: Optional[bool] = False,
@@ -550,7 +562,7 @@ class _BaseInstanceEndpoint(Endpoint):
         service_name: str,
         ip: str,
         port: int,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         weight: Optional[float] = None,
         enabled: Optional[bool] = None,
         metadata: Optional[dict] = None,
@@ -606,7 +618,7 @@ class _BaseInstanceEndpoint(Endpoint):
         service_name: str,
         ip: str,
         port: int,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         cluster: Optional[str] = None,
         healthy_only: Optional[bool] = False,
@@ -652,7 +664,7 @@ class _BaseInstanceEndpoint(Endpoint):
         ip: str,
         port: int,
         weight: Optional[float] = 1.0,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         ephemeral: Optional[bool] = None,
         **kwargs: Any,
@@ -709,7 +721,7 @@ class _BaseInstanceEndpoint(Endpoint):
         ip: str,
         port: int,
         healthy: bool,
-        namespace_id: Optional[str] = "",
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         group_name: Optional[str] = None,
         cluster_name: Optional[str] = None,
     ) -> SyncAsync[Any]:

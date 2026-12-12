@@ -21,6 +21,7 @@ from .endpoints import (
     NamespaceEndpoint,
     ServiceEndpoint,
 )
+from .endpoints.endpoint import _UNSET_NAMESPACE
 from .exception import HTTPResponseError
 from .typings import HttpxClient, SyncAsync
 
@@ -53,7 +54,8 @@ class BaseClient:
         server_addr: Optional[str] = None,
         username: Optional[str] = None,
         password: Optional[str] = None,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
+        _configure_client: bool = True,
     ) -> None:
         """Initialize the base client.
 
@@ -74,10 +76,13 @@ class BaseClient:
         self.username = username or os.environ.get("NACOS_USERNAME")
         self.password = password or os.environ.get("NACOS_PASSWORD")
         self.namespace_id = (
-            namespace_id or os.environ.get("NACOS_NAMESPACE") or DEFAULT_NAMESPACE
+            os.environ.get("NACOS_NAMESPACE") or DEFAULT_NAMESPACE
+            if namespace_id is _UNSET_NAMESPACE
+            else namespace_id
         )
 
         self._clients: List[HttpxClient] = []
+        self._configure_client = _configure_client
         self.client = client
         # endpoints
         self.config = ConfigEndpoint(self)
@@ -101,13 +106,16 @@ class BaseClient:
         Args:
             client: An httpx client instance to configure.
         """
-        client.base_url = httpx.URL(self.server_addr)
-        client.timeout = httpx.Timeout(timeout=60_000 / 1_000)
-        client.headers = httpx.Headers(
-            {
-                "User-Agent": "use-py/use-nacos",
-            }
-        )
+        if self._configure_client:
+            client.base_url = httpx.URL(self.server_addr)
+            client.timeout = httpx.Timeout(timeout=60_000 / 1_000)
+            client.headers = httpx.Headers(
+                {
+                    "User-Agent": "use-py/use-nacos",
+                }
+            )
+        elif not str(client.base_url):
+            client.base_url = httpx.URL(self.server_addr)
         self._clients.append(client)
 
     def _build_request(
@@ -135,6 +143,16 @@ class BaseClient:
         _headers = httpx.Headers()
         if headers:
             _headers.update(headers)
+        if query:
+            query = {
+                key: self.namespace_id if value is _UNSET_NAMESPACE else value
+                for key, value in query.items()
+            }
+        if body:
+            body = {
+                key: self.namespace_id if value is _UNSET_NAMESPACE else value
+                for key, value in body.items()
+            }
         return self.client.build_request(
             method, path, params=query, data=body, headers=_headers, **kwargs
         )
@@ -203,7 +221,7 @@ class NacosClient(BaseClient):
         server_addr: Optional[str] = None,
         username: Optional[str] = None,
         password: Optional[str] = None,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         client: Optional[httpx.Client] = None,
         *,
         http_retries: Optional[int] = 3,
@@ -223,6 +241,7 @@ class NacosClient(BaseClient):
                 will be created.
             http_retries: Number of HTTP retry attempts. Defaults to 3.
         """
+        client_provided = client is not None
         client = client or httpx.Client(transport=HTTPTransport(retries=http_retries))
         super().__init__(
             client=client,
@@ -230,6 +249,7 @@ class NacosClient(BaseClient):
             username=username,
             password=password,
             namespace_id=namespace_id,
+            _configure_client=not client_provided,
         )
 
     def request(
@@ -303,7 +323,7 @@ class NacosAsyncClient(BaseClient):
         server_addr: Optional[str] = None,
         username: Optional[str] = None,
         password: Optional[str] = None,
-        namespace_id: Optional[str] = None,
+        namespace_id: Optional[str] = _UNSET_NAMESPACE,
         client: Optional[httpx.AsyncClient] = None,
         *,
         http_retries: Optional[int] = 3,
@@ -323,6 +343,7 @@ class NacosAsyncClient(BaseClient):
                 one will be created.
             http_retries: Number of HTTP retry attempts. Defaults to 3.
         """
+        client_provided = client is not None
         client = client or httpx.AsyncClient(
             transport=AsyncHTTPTransport(retries=http_retries)
         )
@@ -332,6 +353,7 @@ class NacosAsyncClient(BaseClient):
             username=username,
             password=password,
             namespace_id=namespace_id,
+            _configure_client=not client_provided,
         )
         self.config = ConfigAsyncEndpoint(self)
         self.instance = InstanceAsyncEndpoint(self)
