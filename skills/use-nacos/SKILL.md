@@ -7,7 +7,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 # use-nacos
 
-基准版本：**use-nacos 0.1.7**（tag `0.1.7`）。本文件同时记录 **0.1.7 之后的 `main` / Unreleased 行为**；当前 `main` 的 `pyproject.toml` 要求 Python **>=3.11**。
+基准版本：**use-nacos 0.1.8**（tag `0.1.8`）。当前 `main` 与 0.1.8 一致，`pyproject.toml` 要求 Python **>=3.11**。
 本文件以仓库 `src/`、`pyproject.toml`、README 和 `tests/` 为准；`docs/` 下部分示例仍在用旧的 `server=` / `server_addresses=` 参数，不要照抄。
 
 ## When to use / When not to use
@@ -16,7 +16,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 - 在同步或 async Python 服务里，通过 Nacos Open API v1 读写配置（`dataId` / `group` / `tenant`）。
 - 注册或注销服务实例、维持临时实例心跳、按权重挑一个健康实例。
-- 用 `config.subscribe(callback=...)` 接收配置变更通知，或自己实现 `config.subscriber()` 长轮询（0.1.7 之后的版本已修复回调）。
+- 用 `config.subscribe(callback=...)` 接收配置变更通知，或自己实现 `config.subscriber()` 长轮询（0.1.8 已修复回调）。
 - FastAPI 等 async 应用在 lifespan 里创建 `NacosAsyncClient`、注册实例、启动心跳。
 - 配置中心暂时不可用时，用 `MemoryCache` / `FileCache` 回退到上一次读到的配置。
 - 调 service / namespace 管理接口（`/nacos/v1/ns/service`、`/nacos/v1/console/namespaces`）。
@@ -25,7 +25,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 - 需要 Nacos 2.x gRPC 长连接、服务端推送、实例变更订阅：本库只发 HTTP Open API v1 请求。
 - 需要 `accessToken` 登录 / 刷新：本库只把 `username` / `password` 作为 query 参数附加到每个请求。
-- 已经安装 0.1.7 且不打算升级：该版本同步和异步 `subscribe()` 回调路径都会抛异常（0.1.7 之后的版本已修复，见 Subscription 节）。
+- 还停留在 0.1.7 且不打算升级：该版本同步和异步 `subscribe()` 回调路径都会抛异常（0.1.8 已修复，见 Subscription 节）。
 - 需要完整 Nacos OpenAPI 覆盖、重连退避、限流或指标：库只做薄封装。
 
 ## Install & prerequisites
@@ -41,7 +41,7 @@ uv run pytest tests/ -q
 
 预期：
 
-- `pip show use-nacos` 显示 `Version: 0.1.7`。PyPI 上 0.1.7 的元数据仍是 `Requires-Python >=3.8`，并带 `tomli`（Python <3.11）；当前 `main` 已抬到 `>=3.11` 且不再依赖 `tomli`。
+- `pip show use-nacos` 显示 `Version: 0.1.8`。PyPI 上 0.1.8 的元数据是 `Requires-Python >=3.11`，依赖只有 `httpx` 和 `pyyaml`，不再带 `tomli`。
 - `python -c "import use_nacos; print(use_nacos.NacosClient)"` 能正常导入并打印类对象。
 - 不需要真实 Nacos 服务即可完成导入、对象构造和 `httpx.MockTransport` 验证；真实请求才需要服务端。
 
@@ -49,7 +49,7 @@ uv run pytest tests/ -q
 | --- | --- | --- |
 | `httpx` | `>=0.27.0,<1.0.0` | 同步 / 异步 HTTP 客户端 |
 | `PyYAML` | `>=6.0` | `YamlSerializer` |
-| `tomli` | 仅 PyPI 0.1.7 且 Python <3.11 | `TomlSerializer` 的旧版回退；main 用标准库 `tomllib` |
+| `tomli` | 0.1.8 起不再依赖 | TOML 解析改用标准库 `tomllib`；仅 0.1.7 及更早的包在 Python <3.11 时需要 |
 | `fastapi` / `uvicorn` | 不随包安装 | 只有 FastAPI 集成示例需要 |
 
 前置条件：
@@ -114,7 +114,7 @@ with NacosClient(server_addr="http://127.0.0.1:8848") as client:
 
 ## Subscription/callback registration
 
-**已发布的 0.1.7 中 `config.subscribe(callback=...)` 不会调用回调。** 这是 0.1.7 的实现缺陷，0.1.7 之后的 `main` / Unreleased 已修复：
+**0.1.7 中 `config.subscribe(callback=...)` 不会调用回调**（该版本的实现缺陷），**0.1.8 已修复**：
 
 - 同步路径：`ConfigOperationMixin._config_callback()` 少了 `self` / `@staticmethod`，检测到变更后抛 `TypeError: ... takes 3 positional arguments but 4 were given`。
 - 异步路径：把 `asyncio.iscoroutinefunction` 写成了 `asyncio.iscoroutine_function`，检测到变更后抛 `AttributeError: module 'asyncio' has no attribute 'iscoroutine_function'`。
@@ -136,7 +136,7 @@ stop = await async_client.config.subscribe(
 stop.cancel()
 ```
 
-0.1.7 下需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`；升级到 0.1.7 之后的修复版本后可以直接用上面的 `subscribe(callback=...)`：
+仍在使用 0.1.7 且需要变更通知时，用公开的 `subscriber()` 长轮询配合 `get()`；升级到 0.1.8 后可以直接用上面的 `subscribe(callback=...)`：
 
 ```python
 # file: watch_config.py
@@ -221,7 +221,7 @@ async def read_config(data_id: str, request: Request):
 - `register()` 是启动路径上的直接请求；Nacos 不可达时应用启动会失败。
 - `heartbeat()` 要 `await` 才拿到 `asyncio.Task`，shutdown 时必须 `cancel()`。
 - 先 cancel 后台任务，再 `await nacos.close()`；`close()` 不会替你停心跳或订阅。
-- 配置订阅也可以放进同一个 lifespan；0.1.7 的 callback 不触发，需要通知时用上一节的 `subscriber()` 轮询，或升级到 0.1.7 之后的修复版本。
+- 配置订阅也可以放进同一个 lifespan；0.1.7 的 callback 不触发，需要通知时用上一节的 `subscriber()` 轮询；0.1.8 起可直接用 `subscribe(callback=...)`。
 - `NacosAsyncClient` 的 `config` / `instance` 是异步 endpoint；`service` / `namespace` 仍是同步 endpoint 类，方法返回 `NacosAsyncClient.request()` 的协程，所以要 `await async_client.service.list(...)`。
 
 ## Config/service endpoints
@@ -328,7 +328,7 @@ client.namespace.list()
 
 ## Common pitfalls
 
-1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。0.1.7 之后的版本已修复（同步回调可用，异步回调支持 sync/async 两种），旧版本需要通知时用 `subscriber()` 自己轮询（见 Subscription 节）。
+1. **`subscribe(callback=...)` 在 0.1.7 完全不触发**：同步缺 `self` / `@staticmethod`，异步拼错 `asyncio.iscoroutine_function`；异常被吞成日志。0.1.8 已修复（同步回调可用，异步回调支持 sync/async 两种）；仍停留在 0.1.7 时需要通知就用 `subscriber()` 自己轮询（见 Subscription 节）。
 2. **构造器 namespace 只给“省略参数”兜底**：配置用 `tenant=`，实例/服务用 `namespace_id=`。显式 `""` 仍请求 public namespace，显式 `None` 不会被默认 namespace 替换；只有省略参数才继承 `namespace_id` / `NACOS_NAMESPACE`。
 3. **客户端环境变量是 `NACOS_SERVER_ADDR`**：`SERVER_ADDR` 只被 `tests/test_instance.py` 读取；跑真实服务测试时建议两个都设成同一个地址。
 4. **注入的 `httpx.Client` 保留自己的配置**：timeout、headers 和非空 base_url 不再被覆盖；base_url 为空时才补 `server_addr`。`http_retries` 只在库自己建 client 时生效。
@@ -354,7 +354,7 @@ uv sync --locked --group test
 uv run pytest tests/ -q
 ```
 
-预期：0.1.7 基线是 `36 passed, 17 skipped`；0.1.7 之后的行为修复分支是 `52 passed, 19 skipped`（订阅回调、namespace 注入、注入 client 保留配置和 HTTPS 代理的 `httpx.MockTransport` 回归都在其中）。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以真实服务下的订阅回调路径仍需要服务端验证。
+预期：0.1.8 基线是 `52 passed, 19 skipped`（0.1.7 是 `36 passed, 17 skipped`）。订阅回调、namespace 注入、注入 client 保留配置和 HTTPS 代理的 `httpx.MockTransport` 回归都在 0.1.8 的测试里。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以真实服务下的订阅回调路径仍需要服务端验证。
 
 隔离环境验证（不要复用仓库 `.venv`）：
 
@@ -366,7 +366,7 @@ uv pip install --python /tmp/use-nacos-skill-venv/bin/python fastapi
 /tmp/use-nacos-skill-venv/bin/python check_public_api.py
 ```
 
-如果验证的是已发布包，把 `-e .` 换成 `"use-nacos==0.1.7"`。预期输出 `public API OK: 23 names`。
+如果验证的是已发布包，把 `-e .` 换成 `"use-nacos==0.1.8"`。预期输出 `public API OK: 23 names`。
 
 ```python
 # file: check_public_api.py
@@ -477,12 +477,12 @@ print("offline checks OK")
 
 ## Version & compatibility
 
-- **基准**：`use-nacos 0.1.7`（tag `0.1.7`，2026-12-09）；本文档的其余行为描述覆盖 0.1.7 之后的 `main` / Unreleased。
-- **Python 边界**：当前 `main` 要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上已发布的 0.1.7 元数据仍是 `>=3.8`，并用 `tomli` 给 3.8–3.10 提供 TOML 解析。0.1.7 与当前 `main` 还差 TOML 标准库迁移、订阅回调修复和本页记录的 namespace / client / HTTPS 行为修复。
+- **基准**：`use-nacos 0.1.8`（tag `0.1.8`，2026-12-12）；本文档描述 0.1.8 的行为。
+- **Python 边界**：0.1.8（与当前 `main`）要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上 0.1.8 的元数据是 `Requires-Python >=3.11`，不再依赖 `tomli`，TOML 解析用标准库 `tomllib`。
 - **依赖**：`httpx>=0.27.0,<1.0.0`、`pyyaml>=6.0`；FastAPI 不是运行时依赖。
 - **没有 `__version__`**：`use_nacos.__version__` 不存在；判断安装版本用 `importlib.metadata.version("use-nacos")`。
 - **Nacos 兼容性**：只覆盖 HTTP Open API v1（`/nacos/v1/...`）；没有 gRPC、服务端推送、`accessToken` 登录刷新。仓库 docker compose 使用 `nacos/nacos-server`，暴露 8848 / 9848。
-- **回调风险**：0.1.7 的 `config.subscribe(callback=...)` 同步/异步都不可用；升级到修复版本前不要把回调当作可靠通知。
-- **版本策略**：项目仍是 0.x，minor 版本可能承载 breaking change；建议约束 `use-nacos>=0.1.7,<0.2`。
+- **回调风险**：0.1.7 的 `config.subscribe(callback=...)` 同步/异步都不可用；0.1.8 已修复。
+- **版本策略**：项目仍是 0.x，minor 版本可能承载 breaking change；建议约束 `use-nacos>=0.1.8,<0.2`。
 - **发布边界**：`skills/use-nacos/SKILL.md` 只存在于仓库，不会进入 wheel；wheel 只包含 `src/use_nacos`。
 - **验证版本**：本文件在隔离 venv（Python 3.12.13、httpx 0.29.0、PyYAML 6.0.4、FastAPI 0.167.0 / starlette 1.10.0）上逐段验证；真实 Nacos 服务未接入。
