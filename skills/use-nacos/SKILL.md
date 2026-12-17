@@ -7,7 +7,7 @@ description: "当需要用 use-nacos 读写 Nacos 配置、注册或发现服务
 
 # use-nacos
 
-基准版本：**use-nacos 0.1.8**（tag `0.1.8`）。当前 `main` 与 0.1.8 一致，`pyproject.toml` 要求 Python **>=3.11**。
+基准版本：**use-nacos 0.1.9**（tag `0.1.9`，源码 `main` @ `396abb0`）。`pyproject.toml` 要求 Python **>=3.11**。
 本文件以仓库 `src/`、`pyproject.toml`、README 和 `tests/` 为准；`docs/` 下部分示例仍在用旧的 `server=` / `server_addresses=` 参数，不要照抄。
 
 ## When to use / When not to use
@@ -41,7 +41,8 @@ uv run pytest tests/ -q
 
 预期：
 
-- `pip show use-nacos` 显示 `Version: 0.1.8`。PyPI 上 0.1.8 的元数据是 `Requires-Python >=3.11`，依赖只有 `httpx` 和 `pyyaml`，不再带 `tomli`。
+- `pip show use-nacos` 显示 `Version: 0.1.9`。PyPI 上 0.1.9 的元数据是 `Requires-Python >=3.11`，依赖只有 `httpx` 和 `pyyaml`，不再带 `tomli`。
+- `python -c "import use_nacos; print(use_nacos.__version__)"` 输出 `0.1.9`（0.1.9 起 `__version__` 从包元数据读取）。
 - `python -c "import use_nacos; print(use_nacos.NacosClient)"` 能正常导入并打印类对象。
 - 不需要真实 Nacos 服务即可完成导入、对象构造和 `httpx.MockTransport` 验证；真实请求才需要服务端。
 
@@ -354,7 +355,7 @@ uv sync --locked --group test
 uv run pytest tests/ -q
 ```
 
-预期：0.1.8 基线是 `52 passed, 19 skipped`（0.1.7 是 `36 passed, 17 skipped`）。订阅回调、namespace 注入、注入 client 保留配置和 HTTPS 代理的 `httpx.MockTransport` 回归都在 0.1.8 的测试里。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以真实服务下的订阅回调路径仍需要服务端验证。
+预期：0.1.9 基线是 `53 passed, 19 skipped`（0.1.8 是 `52 passed, 19 skipped`，多出的是 `tests/test_version.py`；0.1.7 是 `36 passed, 17 skipped`）。订阅回调、namespace 注入、注入 client 保留配置和 HTTPS 代理的 `httpx.MockTransport` 回归都在 0.1.8 的测试里。跳过来自 `tests/conftest.py`：没有 `SERVER_ADDR` / `NACOS_SERVER_ADDR` 时，带 `nacos` marker 的用例以及名字里含 `register` / `beat` / `publish` 的用例都会 skip；这包括 `test_config_subscriber`，所以真实服务下的订阅回调路径仍需要服务端验证。
 
 隔离环境验证（不要复用仓库 `.venv`）：
 
@@ -366,7 +367,7 @@ uv pip install --python /tmp/use-nacos-skill-venv/bin/python fastapi
 /tmp/use-nacos-skill-venv/bin/python check_public_api.py
 ```
 
-如果验证的是已发布包，把 `-e .` 换成 `"use-nacos==0.1.8"`。预期输出 `public API OK: 23 names`。
+如果验证的是已发布包，把 `-e .` 换成 `"use-nacos==0.1.9"`。预期输出 `public API OK: 23 names`。
 
 ```python
 # file: check_public_api.py
@@ -477,12 +478,12 @@ print("offline checks OK")
 
 ## Version & compatibility
 
-- **基准**：`use-nacos 0.1.8`（tag `0.1.8`，2026-12-12）；本文档描述 0.1.8 的行为。
-- **Python 边界**：0.1.8（与当前 `main`）要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上 0.1.8 的元数据是 `Requires-Python >=3.11`，不再依赖 `tomli`，TOML 解析用标准库 `tomllib`。
+- **基准**：`use-nacos 0.1.9`（tag `0.1.9`，2026-12-17，源码 `main` @ `396abb0`）；本文档描述 0.1.9 的行为。
+- **Python 边界**：0.1.9（与当前 `main`）要求 `>=3.11`，CI 覆盖 3.11 / 3.12；PyPI 上 0.1.9 的元数据是 `Requires-Python >=3.11`，不再依赖 `tomli`，TOML 解析用标准库 `tomllib`。
 - **依赖**：`httpx>=0.27.0,<1.0.0`、`pyyaml>=6.0`；FastAPI 不是运行时依赖。
-- **没有 `__version__`**：`use_nacos.__version__` 不存在；判断安装版本用 `importlib.metadata.version("use-nacos")`。
+- **`__version__`**：0.1.9 起 `use_nacos.__version__` 存在，从包元数据读取（`importlib.metadata.version("use-nacos")`），读不到时兜底 `"0.0.0"`；它不在 `__all__` 里，`from use_nacos import *` 不会带出。0.1.8 及更早没有这个属性。
 - **Nacos 兼容性**：只覆盖 HTTP Open API v1（`/nacos/v1/...`）；没有 gRPC、服务端推送、`accessToken` 登录刷新。仓库 docker compose 使用 `nacos/nacos-server`，暴露 8848 / 9848。
 - **回调风险**：0.1.7 的 `config.subscribe(callback=...)` 同步/异步都不可用；0.1.8 已修复。
-- **版本策略**：项目仍是 0.x，minor 版本可能承载 breaking change；建议约束 `use-nacos>=0.1.8,<0.2`。
+- **版本策略**：项目仍是 0.x，minor 版本可能承载 breaking change；建议约束 `use-nacos>=0.1.9,<0.2`。
 - **发布边界**：`skills/use-nacos/SKILL.md` 只存在于仓库，不会进入 wheel；wheel 只包含 `src/use_nacos`。
 - **验证版本**：本文件在隔离 venv（Python 3.12.13、httpx 0.29.0、PyYAML 6.0.4、FastAPI 0.167.0 / starlette 1.10.0）上逐段验证；真实 Nacos 服务未接入。
